@@ -97,13 +97,15 @@ add_executable(rtos_example
     main.c
 )
 
-# The application target gets the same baseline warnings as the kernel
-# (without -Wconversion, which is reserved for the kernel target).
+# The application target gets the same baseline warnings as the kernel,
+# including -Wconversion: the demo code is written conversion-clean
+# (explicit casts at API boundaries), so the stricter flag stays on.
 target_compile_options(rtos_example PRIVATE
     $<$<COMPILE_LANG_AND_ID:C,Clang,GNU>:-Wall>
     $<$<COMPILE_LANG_AND_ID:C,Clang,GNU>:-Wextra>
     $<$<COMPILE_LANG_AND_ID:C,Clang,GNU>:-Wpedantic>
-    $<$<COMPILE_LANG_AND_ID:C,Clang,GNU>:-Werror> )
+    $<$<COMPILE_LANG_AND_ID:C,Clang,GNU>:-Werror>
+    $<$<COMPILE_LANG_AND_ID:C,Clang,GNU>:-Wconversion> )
 
 target_link_libraries(rtos_example PRIVATE
     freertos_kernel

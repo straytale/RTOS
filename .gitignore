@@ -18,6 +18,9 @@ compile_commands.json
 *.d
 *.out
 
+# Smoke test output (CI and local runs)
+smoke.log
+
 # Windows download markers (NTFS alternate data stream leftovers)
 *Zone.Identifier
 

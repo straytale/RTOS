@@ -74,7 +74,13 @@
 #define configUSE_TICK_HOOK                     0
 #define configUSE_DAEMON_TASK_STARTUP_HOOK      0
 
-/* Synchronisation primitives. */
+/* Synchronisation primitives. The multi-task demo in main.c uses
+ * all three families: a mutex (configUSE_MUTEXES) for the shared
+ * statistics, a counting semaphore (configUSE_COUNTING_SEMAPHORES)
+ * for free queue slots, and an event group (configUSE_EVENT_GROUPS,
+ * below) for batch/done signalling. Recursive mutexes, queue sets
+ * and task notifications stay enabled for extension but are not
+ * used by the current demo. */
 #define configUSE_MUTEXES                       1
 #define configUSE_RECURSIVE_MUTEXES             1
 #define configUSE_COUNTING_SEMAPHORES           1
@@ -88,8 +94,9 @@
 #define configTIMER_QUEUE_LENGTH                10
 #define configTIMER_TASK_STACK_DEPTH            configMINIMAL_STACK_SIZE
 
-/* Event groups and stream/message buffers (compiled in, unused by the
- * current example but available for extension). */
+/* Event groups (used by the demo's monitor task) and stream/message
+ * buffers (compiled in, unused by the current demo but available
+ * for extension). */
 #define configUSE_EVENT_GROUPS                  1
 #define configUSE_STREAM_BUFFERS                1
 
