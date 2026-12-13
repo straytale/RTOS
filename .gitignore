@@ -1,0 +1,28 @@
+# CMake build output
+build/
+_deps/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+compile_commands.json
+*.ninja
+.ninja_deps
+.ninja_log
+
+# C build artifacts
+*.o
+*.obj
+*.a
+*.elf
+*.su
+*.d
+*.out
+
+# Smoke test output (CI and local runs)
+smoke.log
+
+# Windows download markers (NTFS alternate data stream leftovers)
+*Zone.Identifier
+
+# Editor / tooling caches
+.cache/
