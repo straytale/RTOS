@@ -1,3 +1,1 @@
-{
-    "cmake.sourceDirectory": "/wsl.localhost/Ubuntu/home/hyam/RTOS/include"
-}
+{"C_Cpp.default.includePath":["${workspaceFolder}/config","${workspaceFolder}/build/_deps/freertos-kernel-src/include","${workspaceFolder}/build/_deps/freertos-kernel-src/portable/GCC/Posix"],"cmake.buildDirectory":"${workspaceFolder}/build","cmake.sourceDirectory":"${workspaceFolder}"}

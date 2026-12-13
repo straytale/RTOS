@@ -1,53 +1,76 @@
-cmake_minimum_required(VERSION 3.15)
-project(example)
+cmake_minimum_required(VERSION 3.20)
+project(RTOS C)
 
-set(FREERTOS_KERNEL_PATH "../../")
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
 
-# Add the freertos_config for FreeRTOS-Kernel
+# ---------------------------------------------------------------------------
+# FreeRTOS-Kernel configuration
+# ---------------------------------------------------------------------------
+# The freertos_config INTERFACE library tells FreeRTOS-Kernel where to find
+# FreeRTOSConfig.h. It must be defined before the kernel is added.
 add_library(freertos_config INTERFACE)
-
 target_include_directories(freertos_config
     INTERFACE
-    "../template_configuration"
+    ${CMAKE_CURRENT_SOURCE_DIR}/config
 )
 
-if (DEFINED FREERTOS_SMP_EXAMPLE AND FREERTOS_SMP_EXAMPLE STREQUAL "1")
-    message(STATUS "Build FreeRTOS SMP example")
-    # Adding the following configurations to build SMP template port
-    add_compile_options( -DconfigNUMBER_OF_CORES=2 -DconfigUSE_PASSIVE_IDLE_HOOK=0 )
+# SMP example switch (experimental, not verified on the POSIX port).
+# When ON, the kernel is built for 2 cores via a compile definition;
+# config/FreeRTOSConfig.h guards configNUMBER_OF_CORES with #ifndef so
+# this definition takes precedence.
+option(FREERTOS_SMP_EXAMPLE "Build the FreeRTOS SMP (2 cores) variant" OFF)
+if(FREERTOS_SMP_EXAMPLE)
+    message(STATUS "Build FreeRTOS SMP example (2 cores)")
+    add_compile_definitions(configNUMBER_OF_CORES=2)
 endif()
 
-# Select the heap port.  values between 1-4 will pick a heap.
-set(FREERTOS_HEAP "4" CACHE STRING "" FORCE)
+# Select the heap implementation (1-5 select heap_1.c ... heap_5.c).
+# Not forced, so it can be overridden with -DFREERTOS_HEAP=<n>.
+if(NOT DEFINED FREERTOS_HEAP)
+    set(FREERTOS_HEAP "4" CACHE STRING "FreeRTOS heap implementation (1-5)")
+endif()
 
-# Select the native compile PORT
-set(FREERTOS_PORT "GCC_POSIX" CACHE STRING "" FORCE)
+# Select the FreeRTOS port. This project targets the POSIX/Linux host
+# simulation port; override with -DFREERTOS_PORT=<port> for other targets
+# (a matching FreeRTOSConfig.h and toolchain file are then also required).
+if(NOT DEFINED FREERTOS_PORT)
+    set(FREERTOS_PORT "GCC_POSIX" CACHE STRING "FreeRTOS port name")
+endif()
 
-# Adding the FreeRTOS-Kernel subdirectory
-add_subdirectory(${FREERTOS_KERNEL_PATH} FreeRTOS-Kernel)
-
-########################################################################
-# Overall Compile Options
-# Note the compile option strategy is to error on everything and then
-# Per library opt-out of things that are warnings/errors.
-# This ensures that no matter what strategy for compilation you take, the
-# builds will still occur.
+# ---------------------------------------------------------------------------
+# Obtain FreeRTOS-Kernel
+# ---------------------------------------------------------------------------
+# Preferred path: FetchContent downloads the pinned kernel release at
+# configure time, so a plain `git clone` of this repo can be built
+# directly (network access is required on the first configure).
+# The tag below can be adjusted to another stable FreeRTOS-Kernel release.
 #
-# Only tested with GNU and Clang.
-# Other options are https://cmake.org/cmake/help/latest/variable/CMAKE_LANG_COMPILER_ID.html#variable:CMAKE_%3CLANG%3E_COMPILER_ID
-# Naming of compilers translation map:
-#
-#   FreeRTOS    | CMake
-#   -------------------
-#   CCS         | ?TBD?
-#   GCC         | GNU, Clang, *Clang Others?
-#   IAR         | IAR
-#   Keil        | ARMCC
-#   MSVC        | MSVC # Note only for MinGW?
-#   Renesas     | ?TBD?
+# Alternative: point FREERTOS_KERNEL_PATH at an existing local
+# FreeRTOS-Kernel checkout, e.g.
+#   cmake -S . -B build -DFREERTOS_KERNEL_PATH=/path/to/FreeRTOS-Kernel
+if(DEFINED FREERTOS_KERNEL_PATH)
+    add_subdirectory(${FREERTOS_KERNEL_PATH} FreeRTOS-Kernel)
+else()
+    include(FetchContent)
+    FetchContent_Declare(FreeRTOS-Kernel
+        GIT_REPOSITORY https://github.com/FreeRTOS/FreeRTOS-Kernel.git
+        GIT_TAG V11.1.0
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(FreeRTOS-Kernel)
+endif()
 
+# The POSIX port runs each task on a pthread.
+find_package(Threads REQUIRED)
+
+# ---------------------------------------------------------------------------
+# Compile options
+# ---------------------------------------------------------------------------
+# The kernel target is built with strict warnings (GCC/Clang), following
+# the upstream FreeRTOS template: error on everything, then opt out per
+# library where needed.
 target_compile_options(freertos_kernel PRIVATE
-    ### Gnu/Clang C Options
     $<$<COMPILE_LANG_AND_ID:C,GNU>:-fdiagnostics-color=always>
     $<$<COMPILE_LANG_AND_ID:C,Clang>:-fcolor-diagnostics>
 
@@ -65,10 +88,25 @@ target_compile_options(freertos_kernel PRIVATE
     $<$<COMPILE_LANG_AND_ID:C,Clang>:-Wno-covered-switch-default>
     $<$<COMPILE_LANG_AND_ID:C,Clang>:-Wno-cast-align> )
 
-add_executable(${PROJECT_NAME}
+set_property(TARGET freertos_kernel PROPERTY C_STANDARD 90)
+
+# ---------------------------------------------------------------------------
+# Example application
+# ---------------------------------------------------------------------------
+add_executable(rtos_example
     main.c
 )
 
-target_link_libraries(${PROJECT_NAME} freertos_kernel freertos_config)
+# The application target gets the same baseline warnings as the kernel
+# (without -Wconversion, which is reserved for the kernel target).
+target_compile_options(rtos_example PRIVATE
+    $<$<COMPILE_LANG_AND_ID:C,Clang,GNU>:-Wall>
+    $<$<COMPILE_LANG_AND_ID:C,Clang,GNU>:-Wextra>
+    $<$<COMPILE_LANG_AND_ID:C,Clang,GNU>:-Wpedantic>
+    $<$<COMPILE_LANG_AND_ID:C,Clang,GNU>:-Werror> )
 
-set_property(TARGET freertos_kernel PROPERTY C_STANDARD 90)
+target_link_libraries(rtos_example PRIVATE
+    freertos_kernel
+    freertos_config
+    Threads::Threads
+)
